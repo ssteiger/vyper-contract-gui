@@ -5,13 +5,14 @@ import { connect } from 'react-redux'
 import Sidebar from '../components/Sidebar'
 import * as SidebarActions from '../actions/sidebar'
 import { filesFetchAll } from '../actions/files'
-import { loadContractBalances } from '../actions/contractForm'
 import { hideSettings } from '../actions/settings'
+import { setSelectedFile } from '../actions/selectedFile'
 
 function mapStateToProps(state) {
+  const { files, selectedFile } = state
   return {
-    files: state.files,
-    selectedFile: state.selectedFile,
+    files,
+    selectedFile,
   }
 }
 
@@ -20,7 +21,7 @@ function mapDispatchToProps(dispatch) {
     ...SidebarActions,
     filesFetchAll,
     hideSettings,
-    loadContractBalances: (file) => dispatch(loadContractBalances(file)),
+    setSelectedFile: (file) => dispatch(setSelectedFile(file)),
   }, dispatch)
 }
 

@@ -3,11 +3,14 @@ import { getWeb3 } from './web3jsPromises'
 
 export default async function deployContract (contract: Object, args: Array<String>, account: Object) {
   const web3 = await getWeb3()
-  console.log(`web3: ${web3.version}`)
+  console.log(`using web3: ${web3.version}`)
   // convert object into array with all values
   let argmnts = Object.values(args)
   // remove "" quotes
   argmnts = argmnts.filter((a) => a !== '' )
+
+  console.log('deploying contract with: ')
+  console.log({ arguments: argmnts })
 
   const { abi, bytecode, bytecode_runtime } = contract
 
@@ -53,7 +56,9 @@ export default async function deployContract (contract: Object, args: Array<Stri
           .on('confirmation', (number) => {
             //console.log(`block number: ${number}`)
           })
-          .on('error',console.log)
+          .on('error',(error) => {
+            reject(error)
+          })
       }
     })
   })

@@ -7,21 +7,87 @@ import { Form, Input, Button, Typography, } from 'antd'
 
 export default class Functions extends Component<Props> {
 
-  renderInputs = (inputs) => {
-    if (inputs) {
-      return inputs.map((input, key) => {
-        return (
-          <React.Fragment key={`f-f-input-${key}`}>
-            {input.name}
-            <Input
-              key={`f-input-${key}`}
-              //onChange={handleChange}
-              style={{ width: '100%' }}
-              name={input.name}
-              placeholder={input.type}
-            />
-          </React.Fragment>
-        )
+  handleSubmit = (abiFunc) => (event) =>  {
+    event.preventDefault()
+    const {
+      file,
+      accounts: { all: allAccounts=[], selected: selectedAccount={} },
+      resetFunctionCallResults,
+      callContractFunction,
+    } = this.props
+
+    const formInputFields = $(event.target).find('input')
+
+    let inputValues = {}
+    let transactionValue = '0'
+    formInputFields.each((index, item) => {
+      if (item.name === 'transactionValue_CxH4') {
+        transactionValue = item.value
+      } else if (item.name.indexOf('-array-') > -1) {
+        // input is part of an array
+        let cleanName = item.name.substring(0, item.name.indexOf('-'))
+        // if got first item of array:
+        //  -> create array
+        // else
+        //  -> push
+        !inputValues[cleanName] ? inputValues[cleanName] = [item.value] : inputValues[cleanName].push(item.value)
+      } else {
+        inputValues[item.name] = item.value
+      }
+    })
+
+    resetFunctionCallResults(abiFunc.name)
+
+    callContractFunction({
+      file,
+      functionDetails: abiFunc,
+      inputs: inputValues,
+      transactionValue,
+      account: selectedAccount,
+    })
+  }
+
+  renderInputs = (functionAbi) => {
+    if (functionAbi) {
+      return functionAbi.map((input, key) => {
+        // if input is an array -> generate an input field for each element
+        if (
+          input.type.indexOf('[') > -1 &&
+          input.type.indexOf(']') > -1
+        ) {
+          // https://stackoverflow.com/questions/1493027/javascript-return-string-between-square-brackets
+          const inputArrayLength = input.type.match(/\[(.*?)\]/)[1]
+          const helperArray = [...Array(parseInt(inputArrayLength))]
+
+          // get input type without '[]'
+          const placeholder = input.type.substring(0, input.type.indexOf('['))
+
+          return (
+            <React.Fragment key={`constr-f-input-${key}`}>
+              {input.name}[{inputArrayLength}]
+              {helperArray.map((e, i) => {
+                return <Input
+                          key={`f-input-${input.name}-array-${i}`}
+                          style={{ width:'100%' }}
+                          name={`${input.name}-array-${i}`}
+                          placeholder={`${placeholder}(${i+1})`}
+                        />
+              })}
+            </React.Fragment>
+          )
+        } else {
+          return (
+            <React.Fragment key={`f-f-input-${key}`}>
+              {input.name}
+              <Input
+                key={`f-input-${key}`}
+                style={{ width:'100%' }}
+                name={input.name}
+                placeholder={input.type}
+              />
+            </React.Fragment>
+          )
+        }
       })
     }
   }
@@ -191,41 +257,34 @@ export default class Functions extends Component<Props> {
   }
   */
 
-  handleSubmit = (abiFunc) => (event) =>  {
-    event.preventDefault()
-    const { file, web3, resetFunctionCallResults, callFunction } = this.props
-    const formInputFields = $(event.target).find('input')
-
-    let inputValues = {}
-    let transactionValue = '0'
-    formInputFields.each((index, item) => {
-      if (item.name === 'transactionValue_CxH4') {
-        transactionValue = item.value
-      } else {
-        inputValues[item.name] = item.value
-      }
-    })
-    // console.log('submit with values:')
-    // console.log(inputValues)
-    resetFunctionCallResults(abiFunc.name)
-    callFunction({
-      file,
-      functionDetails: abiFunc,
-      inputs: inputValues,
-      transactionValue,
-      account: web3.selectedAccount,
-    })
-  }
   // TODO:
-  functionCallResult = (abiFunc) => {
+  getFunctionCallResults = (abiPart) => {
+    // https://web3js.readthedocs.io/en/1.0/web3-eth-abi.html#example
+    const {
+      file: { abi, method_identifiers },
+      //accounts: { all: allAccounts=[], selected: selectedAccount={} },
+      functionCallResults
+    } = this.props
 
+    // TODO: wow! this seems waaay to complicated
+
+    const identifierPlain = `${abiPart.name}(${abiPart.inputs.map((input, i) => `${input.type}`)})`
+
+    let identifier = method_identifiers[identifierPlain]
+
+    // weird 'method_identifiers' removes 0 values at beginning
+    while (identifier.length < 10) { // '0x' + 8
+      identifier = identifier.slice(0, 2) + '0' + identifier.slice(2)
+    }
+
+    return functionCallResults[identifier] ? functionCallResults[identifier] : ''
   }
 
   render() {
     const { Text } = Typography
-    const { file: { abi } } = this.props
+
     const { renderInputs, renderEthInput, createLabel, handleSubmit } = this
-    const { functionCallResults } = this.props
+    const { file: { abi, method_identifiers }, functionCallResults } = this.props
 
     return (
       <React.Fragment>
@@ -245,7 +304,9 @@ export default class Functions extends Component<Props> {
                   {renderInputs(abiPart.inputs)}
                   {renderEthInput(abiPart)}
                   <Button block htmlType='submit'>call</Button>
-                  <Text style={{color:'#52c41a'}}>{functionCallResults[abiPart.name]}</Text>
+                  <Text style={{ color:'#52c41a', overflowWrap:'break-word' }}>
+                    {this.getFunctionCallResults(abiPart)}
+                  </Text>
                 </Form>
               )
             }
